@@ -46,13 +46,47 @@ class TicketView(discord.ui.View):
         try:
             owner_id = int(channel_name.split("-")[-1])
             owner    = interaction.guild.get_member(owner_id)
-            mention  = owner.mention if owner else "l'utilisateur introuvable"
         except (ValueError, IndexError):
-            mention = "l'utilisateur introuvable"
-        await interaction.response.send_message(
-            f"🔔 {mention} — le staff t'a notifié, merci de répondre dans ce ticket !",
-            allowed_mentions=discord.AllowedMentions(users=True),
+            owner = None
+
+        if owner is None:
+            await interaction.response.send_message(
+                "❌ Impossible de trouver l'utilisateur lié à ce ticket.", ephemeral=True
+            )
+            return
+
+        # Send DM to the ticket owner
+        dm_embed = discord.Embed(
+            title="📬  Nouveau message dans ton ticket",
+            description=(
+                f"Hey {owner.mention} ! 👋\n\n"
+                f"Un membre du staff **{interaction.guild.name}** t'a répondu dans ton ticket.\n"
+                f"Retourne-y pour ne pas rater sa réponse !"
+            ),
+            color=0x5865F2,
+            timestamp=datetime.datetime.utcnow(),
         )
+        dm_embed.add_field(
+            name="📁 Ticket",
+            value=f"`{interaction.channel.name}`",
+            inline=True,
+        )
+        dm_embed.add_field(
+            name="👤 Staff",
+            value=f"{interaction.user.display_name}",
+            inline=True,
+        )
+        dm_embed.set_footer(text=f"{interaction.guild.name} • Media Ticket")
+        if interaction.guild.icon:
+            dm_embed.set_thumbnail(url=interaction.guild.icon.url)
+
+        try:
+            await owner.send(embed=dm_embed)
+            dm_status = f"✅ DM envoyé à {owner.mention} avec succès."
+        except discord.Forbidden:
+            dm_status = f"⚠️ Impossible d'envoyer un DM à {owner.mention} (DMs désactivés)."
+
+        await interaction.response.send_message(dm_status, ephemeral=True)
 
     # ── Close ─────────────────────────────────────────────────
     @discord.ui.button(
@@ -118,6 +152,13 @@ class TicketView(discord.ui.View):
             f"{datetime.datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.txt"
         )
 
+        # ── Retrieve ticket owner from channel name ────────────
+        try:
+            owner_id = int(channel.name.split("-")[-1])
+            owner    = guild.get_member(owner_id)
+        except (ValueError, IndexError):
+            owner = None
+
         # ── Send transcript to dedicated channel ───────────────
         trans_channel = guild.get_channel(TRANSCRIPT_CHANNEL_ID)
         if trans_channel:
@@ -126,14 +167,39 @@ class TicketView(discord.ui.View):
                 color=0x57F287,
                 timestamp=datetime.datetime.utcnow(),
             )
-            t_embed.add_field(name="📁 Ticket",    value=f"`{channel.name}`",                          inline=True)
-            t_embed.add_field(name="🔒 Fermé par", value=f"{interaction.user.mention}",                inline=True)
+            t_embed.add_field(name="📁 Ticket",    value=f"`{channel.name}`",                               inline=True)
+            t_embed.add_field(name="🔒 Fermé par", value=f"{interaction.user.mention}",                     inline=True)
             t_embed.add_field(name="📅 Date",      value=datetime.datetime.utcnow().strftime("%d/%m/%Y %H:%M"), inline=True)
             t_embed.set_footer(text="Media Ticket System")
             await trans_channel.send(
                 embed=t_embed,
                 file=discord.File(io.BytesIO(transcript_bytes), filename=filename),
             )
+
+        # ── DM transcript to ticket owner ──────────────────────
+        if owner:
+            dm_embed = discord.Embed(
+                title="📄  Transcription de ton ticket",
+                description=(
+                    f"Hey {owner.mention} ! 👋\n\n"
+                    f"Ton ticket **`{channel.name}`** sur **{guild.name}** vient d'être fermé.\n"
+                    f"Tu trouveras ci-joint la transcription complète de la conversation."
+                ),
+                color=0x57F287,
+                timestamp=datetime.datetime.utcnow(),
+            )
+            dm_embed.add_field(name="🔒 Fermé par",  value=interaction.user.display_name,                     inline=True)
+            dm_embed.add_field(name="📅 Date",        value=datetime.datetime.utcnow().strftime("%d/%m/%Y %H:%M"), inline=True)
+            dm_embed.set_footer(text=f"{guild.name} • Media Ticket")
+            if guild.icon:
+                dm_embed.set_thumbnail(url=guild.icon.url)
+            try:
+                await owner.send(
+                    embed=dm_embed,
+                    file=discord.File(io.BytesIO(transcript_bytes), filename=filename),
+                )
+            except discord.Forbidden:
+                pass  # DMs disabled, silently ignore
 
         await asyncio.sleep(5)
         await channel.delete(reason=f"Ticket fermé par {interaction.user}")
