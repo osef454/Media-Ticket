@@ -36,16 +36,22 @@ class TicketView(discord.ui.View):
 
     # ── Notify ────────────────────────────────────────────────
     @discord.ui.button(
-        label="🔔  Notifier le Staff",
+        label="🔔  Notifier l'utilisateur",
         style=discord.ButtonStyle.secondary,
         custom_id="media_ticket:notify"
     )
     async def notify(self, interaction: discord.Interaction, button: discord.ui.Button):
-        staff_role = interaction.guild.get_role(STAFF_ROLE_ID)
-        mention    = staff_role.mention if staff_role else "@Staff"
+        # Extract ticket owner ID from channel name (ticket-{user_id})
+        channel_name = interaction.channel.name
+        try:
+            owner_id = int(channel_name.split("-")[-1])
+            owner    = interaction.guild.get_member(owner_id)
+            mention  = owner.mention if owner else "l'utilisateur introuvable"
+        except (ValueError, IndexError):
+            mention = "l'utilisateur introuvable"
         await interaction.response.send_message(
-            f"🔔 {mention} — {interaction.user.mention} a besoin d'assistance !",
-            allowed_mentions=discord.AllowedMentions(roles=True, users=True),
+            f"🔔 {mention} — le staff t'a notifié, merci de répondre dans ce ticket !",
+            allowed_mentions=discord.AllowedMentions(users=True),
         )
 
     # ── Close ─────────────────────────────────────────────────
@@ -278,21 +284,53 @@ async def on_ready():
 @app_commands.checks.has_permissions(administrator=True)
 async def setup(interaction: discord.Interaction):
     embed = discord.Embed(
-        title="🎬  Media Ticket",
-        description=(
-            "**Bienvenue sur le système de tickets Média !**\n\n"
-            "Tu veux collaborer avec nous ou obtenir de la visibilité ?\n"
-            "Ouvre un ticket en cliquant sur le bouton ci-dessous\n"
-            "et notre équipe te répondra dans les plus brefs délais.\n\n"
-            "**Avant d'ouvrir ton ticket, prépare :**\n"
-            "┣ 📊  Une capture de tes stats (TikTok, Instagram, YouTube…)\n"
-            "┣ 🎥  Le type de contenu que tu crées (vidéos / live)\n"
-            "┣ 📱  La liste de tes plateformes actives\n"
-            "┗ 📝  Une courte description de ta demande"
-        ),
-        color=0x5865F2,
+        color=0x2B2D31,
     )
-    embed.set_footer(text="Media Ticket System • Clique sur le bouton pour commencer")
+    embed.set_author(
+        name="✦  Media Ticket  ✦",
+        icon_url=interaction.guild.icon.url if interaction.guild.icon else None,
+    )
+    embed.description = (
+        "```"
+        "yaml\n"
+        "  ╔══════════════════════════════════╗\n"
+        "  ║       SYSTÈME MÉDIA TICKET       ║\n"
+        "  ╚══════════════════════════════════╝"
+        "```"
+        "\n"
+        "Tu veux une **collaboration** ou de la **visibilité** ?\n"
+        "Ouvre un ticket et notre équipe revient vers toi rapidement.\n"
+        "\n"
+        "─────────────────────────────────\n"
+        "**📋  Ce qu'il te faut préparer**\n"
+        "─────────────────────────────────"
+    )
+    embed.add_field(
+        name="📊  Statistiques",
+        value="> Capture d'écran de tes stats en direct\n> *(TikTok · Instagram · YouTube · Twitch)*",
+        inline=True,
+    )
+    embed.add_field(
+        name="🎥  Type de contenu",
+        value="> 📹 Vidéos pré-enregistrées\n> 🔴 Lives / Streams",
+        inline=True,
+    )
+    embed.add_field(name="\u200b", value="\u200b", inline=True)  # spacer
+    embed.add_field(
+        name="📱  Plateformes actives",
+        value="> Liste toutes tes plateformes\n> où tu publies régulièrement",
+        inline=True,
+    )
+    embed.add_field(
+        name="📝  Ta demande",
+        value="> Décris brièvement ce que\n> tu recherches",
+        inline=True,
+    )
+    embed.add_field(name="\u200b", value="\u200b", inline=True)  # spacer
+    embed.set_footer(
+        text="Media Ticket System  •  Réponds à tous les points pour un traitement rapide",
+        icon_url=interaction.guild.icon.url if interaction.guild.icon else None,
+    )
     if interaction.guild.icon:
         embed.set_thumbnail(url=interaction.guild.icon.url)
 
