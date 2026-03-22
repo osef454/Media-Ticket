@@ -235,6 +235,9 @@ class TicketPanelView(discord.ui.View):
                 )
                 return
 
+        # Defer immediately so Discord doesn't time out while we create the channel
+        await interaction.response.defer(ephemeral=True)
+
         # Channel permissions
         staff_role = guild.get_role(STAFF_ROLE_ID)
         overwrites = {
@@ -264,7 +267,7 @@ class TicketPanelView(discord.ui.View):
             overwrites=overwrites,
         )
 
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"✅ Ton ticket a été ouvert : {channel.mention}", ephemeral=True
         )
 
@@ -364,8 +367,8 @@ async def setup(interaction: discord.Interaction):
         "  ╚══════════════════════════════════╝"
         "```"
         "\n"
-        "Tu veux une **collaboration** ou de la **visibilité** ?\n"
-        "Ouvre un ticket et notre équipe revient vers toi rapidement.\n"
+        "Tu veux une **collaboration** avec notre équipe ?\n"
+        "Ouvre un ticket et on revient vers toi rapidement.\n"
         "\n"
         "─────────────────────────────────\n"
         "**📋  Ce qu'il te faut préparer**\n"
